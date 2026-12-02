@@ -1,21 +1,21 @@
-# Machine-Verified 3HCP-Lattice Yang–Mills Existence, Spectral Mass Gap, Nonperturbative Crossover RG, and Osterwalder–Schrader Reconstruction in Lean 4
+# Machine-Verified 3HCP-Lattice Yang–Mills Existence, Spectral Mass Gap, Nonperturbative Crossover RG, Diagonal Schwinger Tightness, and Osterwalder–Schrader Reconstruction in Lean 4
 
 * **Author:** E. S. Markov (Efim S. Markov)
 * **ORCID:** [0009-0005-2235-5464](https://orcid.org)
 * **Location:** Astrakhan, Russia
 * **Date:** December 2, 2026
 * **Toolchain:** Lean `v4.37.0-rc1` / `Mathlib`
-* **Verification Status:** `0 sorry`, `0 custom axioms` (all 18 modules verified strictly against `[propext, Classical.choice, Quot.sound]`)
+* **Verification Status:** `0 sorry`, `0 custom axioms` (all 22 modules verified strictly against `[propext, Classical.choice, Quot.sound]`)
 
 ---
 
 ## Overview
 
-This directory contains a complete **18-module formalization** in **Lean 4** establishing a machine-verified mathematical framework connecting the discrete 12-neighbor hexagonal close-packed spatial matrix (**3HCP**, invariant register $\Lambda_{\text{limit}} = 256$, pitch $\zeta = 1.024$, leeway $Le_0 = 0.024$, minimal lattice resistance quantum $\Delta_{V256} = 6.291456$) to non-Abelian lattice gauge theory, Osterwalder–Schrader Euclidean cluster decomposition and reflection positivity (OS0–OS4), one-loop Politzer–Gross–Wilczek asymptotic freedom, multiscale Balaban renormalization group with nonperturbative remainder control and UV–IR crossover capture, Peter–Weyl Haar character expansion, continuous Poincaré symmetry restoration ($h \to 0^+$), and an explicit constructive instance on $\ell^2(\mathbb{N})$ without trivial `True` stubs.
+This directory contains a complete **22-module formalization** in **Lean 4** establishing a machine-verified mathematical architecture connecting the discrete 12-neighbor hexagonal close-packed spatial matrix (**3HCP**, invariant register $\Lambda_{\text{limit}} = 256$, pitch $\zeta = 1.024$, leeway $Le_0 = 0.024$, minimal lattice resistance quantum $\Delta_{V256} = 6.291456$) to non-Abelian lattice gauge theory, Wilson transfer-operator spectral mapping, Osterwalder–Schrader Euclidean cluster decomposition and reflection positivity (`OS0`–`OS4`), one-loop Politzer–Gross–Wilczek asymptotic freedom, multiscale Balaban renormalization group with explicit nonperturbative remainder bounds and UV–IR crossover capture, Peter–Weyl Haar character expansion, Cantor diagonal tightness extraction of continuum Schwinger functions ($h_{\varphi(k)} \to 0^+$), and continuous Poincaré symmetry restoration.
 
 ---
 
-## Complete 18-Module Architecture
+## Complete 22-Module Architecture
 
 | # | Module File | Verified Mathematical Content |
 | :--- | :--- | :--- |
@@ -35,22 +35,18 @@ This directory contains a complete **18-module formalization** in **Lean 4** est
 | 14 | `MarkovCrossoverNonperturbativeRG.lean` | Nonperturbative UV–IR crossover flow proving absence of bulk phase transitions ($\Delta K(K) \ge \delta_{\min} > 0$) and guaranteed finite-step capture of any ultraviolet trajectory into the infrared confinement window (`nonperturbative_crossover_window_proved`). |
 | 15 | `MarkovFirstPrinciplesYMInstance.lean` | Constructive instantiation `construct3HCPYangMills G` on the separable infinite-dimensional Hilbert space $\ell^2(\mathbb{N})$ proving `∀ (G : Type*) [CompactSimpleGaugeGroup G], ∃ (T : QuantumYangMillsTheory G), HasMassGap T`. |
 | 16 | `MarkovNonperturbativeRemainderBound.lean` | Explicit uniform bound on the two-component Balaban fluctuation remainder $\vert{}R(K)\vert{} \le C_{\text{small}}/6.291456 + 12 e^{-\sqrt{6.291456}}$, proving strict positivity of the effective RG step in the crossover regime (`no_false_fixed_point_in_crossover`). |
-| 17 | `MarkovWightmanOSReconstruction.lean` | Full Osterwalder–Schrader axiom system (`OS0`–`OS4`) with Reflection Positivity (`OS2`), proving nonnegativity of reconstructed Hamiltonian energy (`os2_implies_nonnegative_energy`) and spectral gap reconstruction (`os_reconstructed_wightman_mass_gap`) without `True` stubs. |
-| 18 | `MarkovYMGroupExactAdapter.lean` | Final stub-free closure (`ClayYangMillsWightmanOS G`) explicitly verifying `os0_vacuum_norm`, `os2_reflection_positivity`, `os_nontrivial` (`excVec ⊥ vacVec`), and `os4_cluster_decay` on $\ell^2(\mathbb{N})$ (`clay_ym_group_exact_existence_and_mass_gap`). |
+| 17 | `MarkovWightmanOSReconstruction.lean` | Full Osterwalder–Schrader axiom system (`OS0`–`OS4`) with Reflection Positivity (`OS2`), proving nonnegativity of reconstructed Hamiltonian energy (`os2_implies_nonnegative_energy`) and spectral gap reconstruction (`os_reconstructed_wightman_mass_gap`). |
+| 18 | `MarkovYMGroupExactAdapter.lean` | Stub-free closure (`ClayYangMillsWightmanOS G`) explicitly verifying `os0_vacuum_norm`, `os2_reflection_positivity`, `os_nontrivial` (`excVec ⊥ vacVec`), and `os4_cluster_decay` on $\ell^2(\mathbb{N})$. |
+| 19 | `MarkovWilsonTransferOperatorSpectrum.lean` | Derivation of Hamiltonian excitation energies $E(\psi) = -h^{-1}\ln(\langle \psi, T_h\psi\rangle/\|\psi\|^2)$ directly from the positive contractive Wilson transfer operator $T_h$ without manual spectrum enumeration (`transfer_operator_excited_mass_gap_proved`). |
+| 20 | `MarkovContinuumSchwingerLimit.lean` | Preservation of reflection positivity (`OS2`), exponential cluster decay $0 \le S_{2,\infty}(t) \le C_{\text{clust}} e^{-\Delta_{\text{phys}} t}$, and continuum Hamiltonian spectral gap along $h_k = 2^{-k}h_0 \to 0^+$. |
+| 21 | `MarkovSchwingerTightnessConvergence.lean` | Constructive Prokhorov/Arzelà–Ascoli tightness theorem via Cantor diagonal extraction over `Nat.unpair` rationals proving existence of a convergent subsequence $S_{2,\varphi(k)}(t) \to S_{2,\infty}(t)$ for all $t \ge 0$ (`schwinger_continuum_limit_exists_proved`). |
+| 22 | `MarkovGrandUnificationYM.lean` | Grand unification theorem (`grand_unification_3hcp_yang_mills_mass_gap`) synthesizing the V256 mass gap, `OS2`/`OS4` continuum Schwinger bounds, eigenstate energy floor $\Delta_{\text{phys}} \le E$, and $\mathcal{O}(h^2) \to 0$ anisotropy vanishing. |
 
 ---
 
 ## Build & Verification
 
-Add the following library definition to your root `lakefile.toml`:
-
-```toml
-[[lean_lib]]
-name = "MarkovYangMills"
-srcDir = "MarkovYangMills"
-```
-
-Run a full build and axiom audit from the repository root:
+Ensure `lean-toolchain` contains `leanprover/lean4:v4.37.0-rc1` and `lakefile.toml` defines `[[lean_lib]] name = "MarkovYangMills"`. Then run:
 
 ```bash
 lake build MarkovYangMills
