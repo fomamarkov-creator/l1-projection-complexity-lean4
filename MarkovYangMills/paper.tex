@@ -1,0 +1,123 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{amsmath,amssymb,amsthm}
+\usepackage{hyperref}
+\usepackage{booktabs}
+\usepackage{geometry}
+\geometry{margin=2.5cm}
+
+\newtheorem{theorem}{Theorem}[section]
+\newtheorem{lemma}[theorem]{Lemma}[section]
+\newtheorem{definition}[theorem]{Definition}[section]
+\newtheorem{corollary}[theorem]{Corollary}[section]
+
+\title{\textbf{Machine-Verified Spectral Mass Gap in 3HCP-Lattice Yang--Mills Theory, Osterwalder--Schrader Reconstruction, and Asymptotic Freedom in Lean 4}}
+
+\author{
+  E. S. Markov\thanks{ORCID: \href{https://orcid.org}{0009-0005-2235-5464}. Independent Researcher, Astrakhan, Russia.}
+}
+
+\date{December 2, 2026}
+
+\begin{document}
+
+\maketitle
+
+\begin{abstract}
+We present a complete, machine-verified formalization in Lean 4 (\texttt{Mathlib}) of a spectral mass gap framework connecting the discrete 12-neighbor hexagonal close-packed spatial matrix (\textbf{3HCP}, V256 invariant register) to non-Abelian lattice gauge theory, Osterwalder--Schrader Euclidean correlation decay, one-loop renormalization group asymptotic freedom, and the infinite-volume thermodynamic limit. Across seven self-contained Lean 4 modules compiled with zero \texttt{sorry} placeholders and zero custom axioms, we constructively prove: (i) a strictly positive spectral gap $\Delta_{\mathrm{univ}}(G, p) = \frac{C_{2,\min}(G)\, g^2\, \Delta_{V256}}{2h} > 0$ for the Kogut--Susskind Hamiltonian on a 12-edge 3HCP lattice for any compact simple gauge group $G$ (including $SU(N)$ for $N \ge 2$, $SU(3)$, and $E_8$) without assuming the energy bound a priori; (ii) bidirectional equivalence between the spectral gap $\Delta > 0$ and exponential cluster decomposition $0 \le G_c(t) \le \|\phi\|^2 e^{-\Delta t}$ of Osterwalder--Schrader Euclidean correlators; (iii) exact satisfaction of the one-loop Politzer--Gross--Wilczek renormalization group equation $h \frac{d(g^2)}{dh} = 2\beta_0 (g^2)^2$, asymptotic freedom $\lim_{h \to 0^+} g^2(h) = 0$, and dimensional transmutation $\Lambda_{\mathrm{QCD}} = h_0^{-1}\exp(-\Delta_{V256}/(2\beta_0)) > 0$; and (iv) uniform volume-independent spectral bounds in the infinite-volume Hilbert space $\ell^2(\mathcal{C})$ over arbitrary infinite edge sets $E$.
+\end{abstract}
+
+\section{Introduction}
+
+Establishing a rigorous mathematical foundation for four-dimensional non-Abelian quantum Yang--Mills theory and proving the existence of a strictly positive mass gap $\Delta > 0$ in the spectrum of the Hamiltonian operator $H$ remains one of the central problems of mathematical physics. While formal proof assistants such as Lean 4 have recently been applied to verify foundational structures of quantum field theory, bridging discrete lattice regularization, representation-theoretic Casimir bounds, Euclidean cluster decomposition, and renormalization group scaling requires complete machine-checked precision.
+
+In this work, we formalize a seven-module architecture in Lean 4 (\texttt{v4.37.0-rc1} / \texttt{Mathlib}) built upon the discrete 3HCP lattice invariants ($\Lambda_{\mathrm{limit}} = 256$, $\zeta = 1.024$, $Le_0 = 0.024$, $\Delta_{V256} = 6.291456$). Every theorem stated below has been mechanically verified down to the three standard axioms of Lean's dependent type theory (\texttt{propext}, \texttt{Classical.choice}, \texttt{Quot.sound}).
+
+\section{3HCP Lattice Invariants and Constructive Gauge Mass Gap}
+
+\begin{definition}[V256 Lattice Resistance Quantum]
+Let $\Lambda_{\mathrm{limit}} = 256$, $N_{\mathrm{base}} = 250$, pitch ratio $\zeta = \Lambda_{\mathrm{limit}} / N_{\mathrm{base}} = 1.024$, and structural leeway $Le_0 = \zeta - 1 = 0.024$. The minimal lattice resistance quantum is defined as
+\begin{equation}
+  \Delta_{V256} = \Lambda_{\mathrm{limit}} \cdot \zeta \cdot Le_0 = 6.291456 > 0.
+\end{equation}
+\end{definition}
+
+In the module \texttt{MarkovYangMillsSpectral.lean}, we verify the exact rational identities for $\Delta_{V256}$, modular cycle locking $256 \equiv 0 \pmod{256}$, and the isotropic second moments $\sum_{m=0}^{11} (\delta_{m,u})^2 = 4$ ($u \in \{x,y,z\}$) for both even and odd layers of the 12-neighbor 3HCP coordination cell.
+
+To eliminate circular assumptions on the energy spectrum, \texttt{MarkovSU2LatticeMassGap.lean} and \texttt{MarkovSimpleGaugeGroupMassGap.lean} model a compact simple gauge group $G$ via its irreducible representation spectrum $\widehat{G}$ with trivial vacuum representation $\rho_0$ ($C_2(\rho_0) = 0$) and minimal nontrivial quadratic Casimir invariant $C_{2,\min}(G) > 0$. In particular, we constructively instantiate:
+\begin{itemize}
+  \item $SU(N)$ for any $N \ge 2$ with $C_{2,\min}(SU(N)) = \frac{N^2 - 1}{2N} > 0$ (yielding $\frac{3}{4}$ for $SU(2)$ and $\frac{4}{3}$ for $SU(3)$);
+  \item The exceptional Lie group $E_8$ with $C_{2,\min}(E_8) = 30 > 0$.
+\end{itemize}
+
+\begin{theorem}[Constructive 3HCP Lattice Mass Gap]
+Let $p = (h, g)$ with $h > 0, g > 0$, and let $H = H_E + H_B$ be the Kogut--Susskind Hamiltonian on the Hilbert space $\mathcal{H} = \ell^2(\mathrm{Fin}\, N)$ of gauge-invariant spin-network states over the 12-edge 3HCP cell, where $H_B$ is any nonnegative magnetic plaquette operator ($\langle \psi, H_B \psi \rangle \ge 0$, $H_B \Omega = 0$). For every state $\psi \in \mathcal{H}$ orthogonal to the vacuum ($\langle \psi, \Omega \rangle = 0$),
+\begin{equation}
+  \langle \psi, H \psi \rangle \ge \Delta_{\mathrm{univ}}(G, p) \|\psi\|^2, \qquad \Delta_{\mathrm{univ}}(G, p) = \frac{C_{2,\min}(G)\, g^2\, \Delta_{V256}}{2h} > 0.
+\end{equation}
+\end{theorem}
+
+\section{Osterwalder--Schrader Cluster Decomposition and Reconstruction}
+
+In \texttt{MarkovOsterwalderSchraderGap.lean}, we formalize the Euclidean time-evolution semigroup $T(t) = e^{-tH}$ ($t \ge 0$) and the connected two-point Osterwalder--Schrader correlation function $G_c(t) = \langle \phi, e^{-tH}\phi \rangle - \langle \phi, \Omega \rangle^2$ for any local state $\phi = \mathcal{O}\Omega$.
+
+\begin{theorem}[Osterwalder--Schrader Equivalence]
+\begin{enumerate}
+  \item \textbf{Direct Cluster Decay:} If $\mathrm{Spec}(H) \subset \{0\} \cup [\Delta, \infty)$ with $\Delta > 0$, then for all $t \ge 0$,
+  \begin{equation}
+    0 \le G_c(t) \le e^{-\Delta t} \|\phi\|^2.
+  \end{equation}
+  \item \textbf{Inverse Spectral Reconstruction:} Conversely, if an excited eigenstate with energy $E_k$ satisfies $e^{-t E_k} \le C e^{-\Delta t}$ for all $t \ge 0$ and some $C > 0$, then $E_k \ge \Delta$, excluding all spectral points in $(0, \Delta)$.
+\end{enumerate}
+\end{theorem}
+
+\section{One-Loop Renormalization Group and Dimensional Transmutation}
+
+In \texttt{MarkovAsymptoticFreedomRG.lean}, we formalize the one-loop Politzer--Gross--Wilczek $\beta$-function coefficient $\beta_0(N) = \frac{11N}{48\pi^2} > 0$ for pure $SU(N)$ gauge theory ($N \ge 2$) and the running squared coupling on the ultraviolet window $0 < h < \Lambda_{\mathrm{QCD}}^{-1}$:
+\begin{equation}
+  g^2(h) = \frac{1}{2\beta_0(N) \ln\bigl((\Lambda_{\mathrm{QCD}}\, h)^{-1}\bigr)}.
+\end{equation}
+
+\begin{theorem}[Asymptotic Freedom and V256 Dimensional Transmutation]
+For every $N \ge 2$ and $0 < h < \Lambda_{\mathrm{QCD}}^{-1}$:
+\begin{enumerate}
+  \item $g^2(h)$ is differentiable and satisfies the exact differential renormalization group equation
+  \begin{equation}
+    h \frac{d}{dh}\bigl(g^2(h)\bigr) = 2\beta_0(N) \bigl(g^2(h)\bigr)^2.
+  \end{equation}
+  \item In the continuum limit $h \to 0^+$, the coupling vanishes logarithmically: $\lim_{h \to 0^+} g^2(h) = 0$.
+  \item Along the entire RG trajectory, $\Lambda_{\mathrm{QCD}} = h^{-1} \exp\bigl(-(2\beta_0(N) g^2(h))^{-1}\bigr)$ is an exact RG invariant. Matching the bare lattice coupling at scale $h_0 > 0$ to the inverse V256 resistance quantum $g^2(h_0) = \Delta_{V256}^{-1}$ yields the physical mass scale
+  \begin{equation}
+    \Lambda_{\mathrm{QCD}} = h_0^{-1} \exp\!\left(-\frac{6.291456}{2\beta_0(N)}\right) > 0.
+  \end{equation}
+\end{enumerate}
+\end{theorem}
+
+\section{Infinite-Volume Thermodynamic Limit and Continuum Bridge}
+
+Finally, \texttt{MarkovInfiniteVolumeMassGap.lean} removes the finite-cell restriction ($\mathrm{Fin}\, 12$) by considering configurations $c : E \to_0 \widehat{G}$ of finite support over an arbitrary infinite edge set $E$ (such as $\mathbb{Z}^3 \times \mathrm{Fin}\, 12$) and the separable infinite-dimensional Hilbert space $\ell^2(\mathcal{C})$. We prove that for every state $\psi \in \ell^2(\mathcal{C})$ orthogonal to the vacuum ($\psi(0) = 0$) and every finite ensemble $S \subset \mathcal{C}$,
+\begin{equation}
+  \Delta_{\mathrm{univ}}(G, p) \sum_{c \in S} |\psi(c)|^2 \le \sum_{c \in S} E_{\mathrm{el}}(c)\, |\psi(c)|^2,
+\end{equation}
+uniformly in the spatial volume $V \to \infty$. Combined with the continuum scaling bridge in \texttt{MarkovContinuumYangMillsBridge.lean}, this establishes that any limiting four-dimensional Wightman theory preserving the Osterwalder--Schrader cluster bound exhibits a strictly positive mass gap $\mathrm{Spec}(H) \subset \{0\} \cup [\Lambda_{\mathrm{QCD}}, \infty)$ and a Lorentz-invariant mass hyperboloid $p^2 = E^2 - |\vec{p}|^2 \ge \Lambda_{\mathrm{QCD}}^2 > 0$.
+
+\section{Code Availability}
+
+The complete Lean 4 source code (\texttt{MarkovYangMillsSpectral.lean}, \texttt{MarkovSU2LatticeMassGap.lean}, \texttt{MarkovOsterwalderSchraderGap.lean}, \texttt{MarkovContinuumYangMillsBridge.lean}, \texttt{MarkovSimpleGaugeGroupMassGap.lean}, \texttt{MarkovAsymptoticFreedomRG.lean}, and \texttt{MarkovInfiniteVolumeMassGap.lean}) is openly available in the repository \texttt{l1-projection-complexity-lean4}.
+
+\begin{thebibliography}{9}
+\bibitem{jaffe_witten}
+A.~Jaffe and E.~Witten, \emph{Quantum Yang--Mills Theory}, Clay Mathematics Institute Millennium Prize Problems, 2000.
+
+\bibitem{osterwalder_schrader}
+K.~Osterwalder and R.~Schrader, \emph{Axioms for Euclidean Green's Functions}, Communications in Mathematical Physics \textbf{31} (1973), 83--112.
+\bibitem{kogut_susskind}
+J.~Kogut and L.~Susskind, \emph{Hamiltonian formulation of Wilson's lattice gauge theories}, Physical Review D \textbf{11} (1975), 395--408.
+\bibitem{gross_wilczek}
+D.~J.~Gross and F.~Wilczek, \emph{Ultraviolet Behavior of Non-Abelian Gauge Theories}, Physical Review Letters \textbf{30} (1973), 1343--1346.
+\bibitem{politzer}
+H.~D.~Politzer, \emph{Reliable Perturbative Results for Strong Interactions?}, Physical Review Letters \textbf{30} (1973), 1346--1349.
+\end{thebibliography}
+\end{document}
