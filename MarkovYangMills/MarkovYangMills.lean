@@ -21,3 +21,4 @@ import MarkovYangMills.MarkovContinuumSchwingerLimit
 import MarkovYangMills.MarkovSchwingerTightnessConvergence
 import MarkovYangMills.MarkovGrandUnificationYM
 import MarkovYangMills.MarkovAprioriWilsonEstimates
+import MarkovYangMills.MarkovV256InversionDuality
