@@ -1,0 +1,11 @@
+name = "markov-yang-mills"
+version = "0.1.0"
+defaultTargets = ["MarkovYangMills"]
+
+[[require]]
+name = "mathlib"
+git = "https://github.com"
+rev = "v4.37.0-rc1"
+
+[[lean_lib]]
+name = "MarkovYangMills"
