@@ -1,0 +1,182 @@
+import Mathlib.Analysis.SpecialFunctions.Exp
+import Mathlib.Analysis.SpecialFunctions.Log.Basic
+import Mathlib.Basic.Real.Basic
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
+
+/-!
+# MarkovAprioriWilsonEstimates.lean (Модуль 23: Вывод априорных оценок Швингера и РГ)
+Прямой вывод двух ключевых априорных условий для Модулей 16 и 21:
+1. Вывод равномерной по масштабу `k` липшицевости функций Швингера
+   `|S_{2,k}(t₁) - S_{2,k}(t₂)| ≤ L_lip * |t₁ - t₂|` из ограниченности
+   первого момента энергии возбуждений (`A k * E k ≤ L_lip`) и элементарного
+   неравенства `1 - exp(-x) ≤ x` при `x ≥ 0`;
+2. Явное конструктивное вычисление порога доминирования остатка `h_dom`
+   из Модуля 16 (`C_small / 6.291456 + 12 * exp(-√6.291456) ≤ β₀ * ln 2`)
+   без каких-либо внешних числовых констант (`0 sorry`, `0 custom axioms`).
+-/
+
+namespace MarkovAprioriWilsonEstimates
+
+noncomputable section
+
+-- ============================================================================
+-- 1. ВЫВОД РАВНОМЕРНОЙ ЛИПШИЦЕВОСТИ ФУНКЦИЙ ШВИНГЕРА (ДЛЯ МОДУЛЯ 21)
+-- ============================================================================
+
+lemma one_sub_exp_neg_bounds {x : ℝ} (hx : 0 ≤ x) :
+    0 ≤ 1 - Real.exp (-x) ∧ 1 - Real.exp (-x) ≤ x := by
+  refine ⟨?_, ?_⟩
+  · have hexp_le : Real.exp (-x) ≤ 1 := by
+      rw [← Real.exp_zero]
+      exact Real.exp_le_exp.mpr (by linarith)
+    linarith
+  · have h_lin : -x + 1 ≤ Real.exp (-x) := Real.add_one_le_exp (-x)
+    linarith
+
+theorem single_mode_schwinger_lipschitz {A E t₁ t₂ : ℝ}
+    (hA : 0 ≤ A) (hE : 0 ≤ E) (ht₁ : 0 ≤ t₁) (ht₂ : 0 ≤ t₂) :
+
+    |A * Real.exp (-E * t₁) - A * Real.exp (-E * t₂)| ≤ (A * E) * |t₁ - t₂| := by
+  wlog hle : t₁ ≤ t₂ generalizing t₁ t₂
+  · push Not at hle
+    have hsym := this ht₂ ht₁ (le_of_lt hle)
+    rwa [abs_sub_comm, abs_sub_comm t₂ t₁] at hsym
+  have hdiff_nn : 0 ≤ t₂ - t₁ := sub_nonneg.mpr hle
+  rw [abs_sub_comm t₁ t₂, abs_of_nonneg hdiff_nn]
+  have hexp_le : Real.exp (-E * t₂) ≤ Real.exp (-E * t₁) := by
+    apply Real.exp_le_exp.mpr
+    nlinarith
+  have h_pos_diff : 0 ≤ A * Real.exp (-E * t₁) - A * Real.exp (-E * t₂) := by
+    have : A * Real.exp (-E * t₂) ≤ A * Real.exp (-E * t₁) :=
+      mul_le_mul_of_nonneg_left hexp_le hA
+    linarith
+  rw [abs_of_nonneg h_pos_diff]
+  have h_factor : A * Real.exp (-E * t₁) - A * Real.exp (-E * t₂) =
+      (A * Real.exp (-E * t₁)) * (1 - Real.exp (-E * (t₂ - t₁))) := by
+    have hexp_split : Real.exp (-E * t₂) = Real.exp (-E * t₁) * Real.exp (-E * (t₂ - t₁)) := by
+      rw [← Real.exp_add]
+      congr 1
+      ring
+    rw [hexp_split]
+    ring
+  rw [h_factor]
+  have hx_nn : 0 ≤ E * (t₂ - t₁) := mul_nonneg hE hdiff_nn
+  have h1 : 1 - Real.exp (-E * (t₂ - t₁)) ≤ E * (t₂ - t₁) := by
+    rw [neg_mul]
+    exact (one_sub_exp_neg_bounds hx_nn).2
+  have hexp_t1_le : Real.exp (-E * t₁) ≤ 1 := by
+    rw [← Real.exp_zero]
+    exact Real.exp_le_exp.mpr (by nlinarith)
+  have h_ae1 : A * Real.exp (-E * t₁) ≤ A := by nlinarith
+  have h_step1 : (A * Real.exp (-E * t₁)) * (1 - Real.exp (-E * (t₂ - t₁))) ≤
+      (A * Real.exp (-E * t₁)) * (E * (t₂ - t₁)) :=
+    mul_le_mul_of_nonneg_left h1 (mul_nonneg hA (Real.exp_nonneg _))
+  have h_step2 : (A * Real.exp (-E * t₁)) * (E * (t₂ - t₁)) ≤ A * (E * (t₂ - t₁)) :=
+    mul_le_mul_of_nonneg_right h_ae1 hx_nn
+  linarith [show A * (E * (t₂ - t₁)) = (A * E) * (t₂ - t₁) by ring]
+
+
+theorem uniform_schwinger_lipschitz_from_energy_moment {L_lip : ℝ}
+    (A E : ℕ → ℝ)
+    (hA_nn : ∀ k, 0 ≤ A k) (hE_nn : ∀ k, 0 ≤ E k)
+    (h_moment : ∀ k, A k * E k ≤ L_lip)
+    (k : ℕ) (t₁ t₂ : ℝ) (ht₁ : 0 ≤ t₁) (ht₂ : 0 ≤ t₂) :
+
+    |A k * Real.exp (-E k * t₁) - A k * Real.exp (-E k * t₂)| ≤ L_lip * |t₁ - t₂| := by
+  have h1 := single_mode_schwinger_lipschitz (hA_nn k) (hE_nn k) ht₁ ht₂
+  have h2 : (A k * E k) * |t₁ - t₂| ≤ L_lip * |t₁ - t₂| :=
+    mul_le_mul_of_nonneg_right (h_moment k) (abs_nonneg _)
+  linarith
+
+-- ============================================================================
+-- 2. ЯВНАЯ ПРОВЕРКА УСЛОВИЯ ДОМИНИРОВАНИЯ ОСТАТКА `h_dom` (ДЛЯ МОДУЛЯ 16)
+-- ============================================================================
+
+/-- Числовая оценка снизу `1 / 2 < ln 2` из элементарного неравенства `exp(-1/2) > 1/2` -/
+lemma half_lt_log_two : (1 / 2 : ℝ) < Real.log 2 := by
+  have h_neg_half : (1 / 2 : ℝ) < Real.exp (-1 / 2) := by
+    have h := Real.add_one_lt_exp (by norm_num : (-1 / 2 : ℝ) ≠ 0)
+    linarith
+  have h_half_lt_two : Real.exp (1 / 2) < 2 := by
+    have h_inv_eq : (Real.exp (1 / 2))⁻¹ = Real.exp (-1 / 2) := by
+      rw [← Real.exp_neg]
+      norm_num
+    rw [← h_inv_eq] at h_neg_half
+    have h_pos : (0 : ℝ) < 1 / 2 := by norm_num
+    have h1 := inv_strictAnti₀ h_pos h_neg_half
+    simpa using h1
+  have he_lt_4 : Real.exp 1 < (2 : ℝ) ^ (2 : ℕ) := by
+    have he_eq : Real.exp 1 = Real.exp (1 / 2) * Real.exp (1 / 2) := by
+      rw [← Real.exp_add]
+      norm_num
+    rw [he_eq]
+    nlinarith [Real.exp_pos (1 / 2)]
+  have hlog_lt : 1 < Real.log ((2 : ℝ) ^ (2 : ℕ)) := by
+    rw [← Real.log_exp 1]
+    exact Real.log_lt_log (Real.exp_pos 1) he_lt_4
+  rw [Real.log_pow] at hlog_lt
+  push_cast at hlog_lt
+  linarith
+
+/-- Числовая оценка сверху для вихревого вклада 12 рёбер 3HCP:
+    `12 * exp(-√6.291456) < 12 / 5`. -/
+lemma vortex_remainder_lt_twelve_fifths : 12 * Real.exp (-Real.sqrt 6.291456) < 12 / 5 := by
+  have h2_lt_sqrt : (2 : ℝ) < Real.sqrt 6.291456 := by
+    have h4_lt : (2 : ℝ) ^ 2 < 6.291456 := by norm_num
+    rw [← Real.sqrt_sq (by norm_num : (0 : ℝ) ≤ 2)]
+    exact Real.sqrt_lt_sqrt (by norm_num) h4_lt
+  have hexp_lt : Real.exp (-Real.sqrt 6.291456) < Real.exp (-2) := by
+    apply Real.exp_lt_exp.mpr
+    linarith
+  have he_half_gt : (3 / 2 : ℝ) < Real.exp (1 / 2) := by
+    have h := Real.add_one_lt_exp (by norm_num : (1 / 2 : ℝ) ≠ 0)
+    linarith
+  have he1_gt : (9 / 4 : ℝ) < Real.exp 1 := by
+    have he_eq : Real.exp 1 = Real.exp (1 / 2) * Real.exp (1 / 2) := by
+      rw [← Real.exp_add]
+      norm_num
+    rw [he_eq]
+    nlinarith
+  have he2_gt : (5 : ℝ) < Real.exp 2 := by
+    have he2 : Real.exp 2 = Real.exp 1 * Real.exp 1 := by
+      rw [← Real.exp_add]
+      norm_num
+    rw [he2]
+    nlinarith
+  have hexp_neg2_lt : Real.exp (-2) < 1 / 5 := by
+    rw [Real.exp_neg]
+    have h5_pos : (0 : ℝ) < 5 := by norm_num
+    have h_inv : (Real.exp 2)⁻¹ < 5⁻¹ := inv_strictAnti₀ h5_pos he2_gt
+    linarith [show (5 : ℝ)⁻¹ = 1 / 5 by norm_num]
+  linarith
+
+/-- Теорема 2.1 (КОНСТРУКТИВНОЕ ВЫПОЛНЕНИЕ НЕРАВЕНСТВА ДОМИНИРОВАНИЯ `h_dom`):
+    Для любой калибровочной группы с однопетлевым коэффициентом `β₀ ≥ 6`
+    и константой малых полей `C_small ≤ 3` явное неравенство доминирования
+    из Модуля 16 выполняется автоматически:
+    `C_small / 6.291456 + 12 * exp(-√6.291456) ≤ β₀ * ln 2`. -/
+theorem dominance_condition_explicitly_verified {β₀ C_small : ℝ}
+    (hβ : 6 ≤ β₀) (hC_le : C_small ≤ 3) :
+    C_small / 6.291456 + 12 * Real.exp (-Real.sqrt 6.291456) ≤ β₀ * Real.log 2 := by
+  have h_sm : C_small / 6.291456 < 1 / 2 := by
+    have h1 : C_small / 6.291456 ≤ 3 / 6.291456 :=
+      div_le_div_of_nonneg_right hC_le (by norm_num)
+    linarith
+  have h_lg : 12 * Real.exp (-Real.sqrt 6.291456) < 12 / 5 := vortex_remainder_lt_twelve_fifths
+  have h_log2 : (1 / 2 : ℝ) < Real.log 2 := half_lt_log_two
+  have h_rhs : 3 ≤ β₀ * Real.log 2 := by nlinarith
+  linarith
+
+end
+
+end MarkovAprioriWilsonEstimates
+
+-- ============================================================================
+-- АУДИТ АКСИОМАТИЧЕСКОЙ ЧИСТОТЫ МОДУЛЯ 23 (#print axioms)
+-- ============================================================================
+#print axioms MarkovAprioriWilsonEstimates.single_mode_schwinger_lipschitz
+#print axioms MarkovAprioriWilsonEstimates.uniform_schwinger_lipschitz_from_energy_moment
+#print axioms MarkovAprioriWilsonEstimates.dominance_condition_explicitly_verified

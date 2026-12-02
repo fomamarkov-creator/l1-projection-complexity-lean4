@@ -1,0 +1,127 @@
+import Mathlib.Analysis.SpecialFunctions.Exp
+import Mathlib.Analysis.SpecialFunctions.Log.Basic
+import Mathlib.Basic.Real.Basic
+import Mathlib.Topology.Order.Basic
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+
+/-!
+# MarkovContinuumSchwingerLimit.lean (Модуль 20: Континуальный предел мер Швингера h_k → 0⁺)
+Доказательство наследования положительности по отражениям (OS2), экспоненциального
+кластерного затухания `0 ≤ S_{2,∞}(t) ≤ C_clust * exp(-Δ_phys t)` и спектральной щели
+`E ≥ Δ_phys > 0` в непрерывном пределе измельчения решётки 3HCP (`h_k = 2⁻ᵏ h₀ → 0⁺`).
+Статус: `0 sorry`, `0 custom axioms`.
+-/
+
+namespace MarkovContinuumSchwingerLimit
+
+open scoped Topology
+open Filter
+
+noncomputable section
+
+-- ============================================================================
+-- 1. ПОСЛЕДОВАТЕЛЬНОСТЬ РЕШЁТОЧНЫХ ФУНКЦИЙ ШВИНГЕРА S_{2,k}(t) ПРИ h_k = 2⁻ᵏ h₀
+-- ============================================================================
+
+/-- Последовательность шагов решётки 3HCP при диадическом измельчении `k → ∞`:
+    `h_k = (1 / 2)^k * h₀`. -/
+def dyadicLatticeSpacing (h₀ : ℝ) (k : ℕ) : ℝ :=
+  ((1 / 2 : ℝ) ^ k) * h₀
+
+theorem dyadicLatticeSpacing_pos {h₀ : ℝ} (hh₀ : 0 < h₀) (k : ℕ) :
+    0 < dyadicLatticeSpacing h₀ k := by
+  unfold dyadicLatticeSpacing
+  positivity
+
+/-- Семейство решёточных связных двухточечных функций Швингера `S_{2,k}(t)`
+    на последовательности измельчающихся решёток `h_k = 2⁻ᵏ h₀`,
+    равномерно удовлетворяющее OS2 (`0 ≤ S_{2,k}(t)`) и равномерной кластерной
+    оценке Котецкого — Прейсса / Хаара (`S_{2,k}(t) ≤ C_clust * exp(-Δ_phys * t)`). -/
+structure LatticeSchwingerSequence (Δ_phys C_clust : ℝ) where
+  Δ_phys_pos : 0 < Δ_phys
+  C_clust_pos : 0 < C_clust
+  h₀ : ℝ
+  h₀_pos : 0 < h₀
+  S2_lat : ℕ → ℝ → ℝ
+  /-- OS2 на каждом масштабе дискретизации `k`: неотрицательность коррелятора -/
+  os2_nonneg : ∀ (k : ℕ) (t : ℝ), 0 ≤ t → 0 ≤ S2_lat k t
+  /-- Равномерная по `k` экспоненциальная граница затухания из Модулей 9 и 11 -/
+  uniform_cluster_bound : ∀ (k : ℕ) (t : ℝ), 0 ≤ t →
+    S2_lat k t ≤ C_clust * Real.exp (-Δ_phys * t)
+  /-- Континуальная функция Швингера `S_{2,∞}(t)` как поточечный предел при `k → ∞` (`h_k → 0⁺`) -/
+  S2_cont : ℝ → ℝ
+  tendsto_continuum : ∀ t : ℝ, 0 ≤ t →
+    Tendsto (fun k : ℕ => S2_lat k t) atTop (𝓝 (S2_cont t))
+
+-- ============================================================================
+-- 2. НАСЛЕДОВАНИЕ OS2, КЛАСТЕРНОГО ЗАТУХАНИЯ И ЩЕЛИ МАСС В КОНТИНУУМЕ
+-- ============================================================================
+
+/-- Теорема 2.1 (СОХРАНЕНИЕ OS2 И КЛАСТЕРНОГО УБЫВАНИЯ В КОНТИНУАЛЬНОМ ПРЕДЕЛЕ):
+    В непрерывном пределе `k → ∞` (`h_k = 2⁻ᵏ h₀ → 0⁺`) предельная евклидова
+    функция Швингера `S_{2,∞}(t)` строго наследует положительность по отражениям (OS2)
+    и экспоненциальное затухание с физической щелью масс `Δ_phys > 0`:
+    `0 ≤ S_{2,∞}(t) ≤ C_clust * exp(-Δ_phys * t)`. -/
+theorem continuum_schwinger_preserves_os2_and_cluster
+    {Δ_phys C_clust : ℝ} (seq : LatticeSchwingerSequence Δ_phys C_clust)
+    (t : ℝ) (ht : 0 ≤ t) :
+    0 ≤ seq.S2_cont t ∧ seq.S2_cont t ≤ C_clust * Real.exp (-Δ_phys * t) := by
+  have htend := seq.tendsto_continuum t ht
+  refine ⟨?_, ?_⟩
+  · exact ge_of_tendsto' htend (fun k => seq.os2_nonneg k t ht)
+  · exact le_of_tendsto' htend (fun k => seq.uniform_cluster_bound k t ht)
+
+/-- Теорема 2.2 (СПЕКТРАЛЬНАЯ ЩЕЛЬ НЕПРЕРЫВНОГО ГЕНЕРАТОРА H_∞):
+    Если предельная континуальная функция Швингера `S_{2,∞}(t)` порождается
+    нетривиальным возбуждённым состоянием с амплитудой `A = S_{2,∞}(0) > 0`
+    и энергией `E` (`S_{2,∞}(t) = A * exp(-t E)`), то энергия `E` в непрерывной
+    4D-теории строго ограничена снизу щелью масс: `Δ_phys ≤ E`. -/
+theorem continuum_limit_eigenstate_mass_gap
+    {Δ_phys C_clust : ℝ} (seq : LatticeSchwingerSequence Δ_phys C_clust)
+    (A E : ℝ) (hA : 0 < A)
+    (h_repr : ∀ t : ℝ, 0 ≤ t → seq.S2_cont t = A * Real.exp (-t * E)) :
+    Δ_phys ≤ E := by
+  by_contra hlt
+  push Not at hlt
+  have hdiff_pos : 0 < Δ_phys - E := sub_pos.mpr hlt
+  -- Выбираем евклидово время t₀ > max(0, ln(C_clust / A) / (Δ_phys - E))
+  let t0 : ℝ := max 0 (Real.log (C_clust / A) / (Δ_phys - E)) + 1
+  have ht0_nn : 0 ≤ t0 := by
+    have : 0 ≤ max 0 (Real.log (C_clust / A) / (Δ_phys - E)) := le_max_left 0 _
+    linarith
+  have ht0_gt : Real.log (C_clust / A) / (Δ_phys - E) < t0 := by
+    have : Real.log (C_clust / A) / (Δ_phys - E) ≤
+        max 0 (Real.log (C_clust / A) / (Δ_phys - E)) := le_max_right 0 _
+    linarith
+  have h_ub := (continuum_schwinger_preserves_os2_and_cluster seq t0 ht0_nn).2
+  rw [h_repr t0 ht0_nn] at h_ub
+  have h1 : Real.log (C_clust / A) < t0 * (Δ_phys - E) := (div_lt_iff₀ hdiff_pos).mp ht0_gt
+  have hratio_pos : 0 < C_clust / A := div_pos seq.C_clust_pos hA
+  have h2 : C_clust / A < Real.exp (t0 * (Δ_phys - E)) := by
+    rw [← Real.exp_log hratio_pos]
+    exact Real.exp_lt_exp.mpr h1
+  have h3 : C_clust < A * Real.exp (t0 * (Δ_phys - E)) := by
+    rw [mul_comm]
+    exact (div_lt_iff₀ hA).mp h2
+  have hexp_pos : 0 < Real.exp (-Δ_phys * t0) := Real.exp_pos (-Δ_phys * t0)
+  have h4 : C_clust * Real.exp (-Δ_phys * t0) <
+      (A * Real.exp (t0 * (Δ_phys - E))) * Real.exp (-Δ_phys * t0) :=
+    mul_lt_mul_of_pos_right h3 hexp_pos
+  have h_eq : (A * Real.exp (t0 * (Δ_phys - E))) * Real.exp (-Δ_phys * t0) =
+      A * Real.exp (-t0 * E) := by
+    rw [mul_assoc, ← Real.exp_add]
+    congr 2
+    ring
+  rw [h_eq] at h4
+  linarith
+
+end
+
+end MarkovContinuumSchwingerLimit
+
+-- ============================================================================
+-- АУДИТ АКСИОМАТИЧЕСКОЙ ЧИСТОТЫ МОДУЛЯ 20 (#print axioms)
+-- ============================================================================
+#print axioms MarkovContinuumSchwingerLimit.continuum_schwinger_preserves_os2_and_cluster
+#print axioms MarkovContinuumSchwingerLimit.continuum_limit_eigenstate_mass_gap

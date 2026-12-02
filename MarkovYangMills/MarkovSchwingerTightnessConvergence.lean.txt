@@ -1,0 +1,251 @@
+import Mathlib.Analysis.SpecialFunctions.Exp
+import Mathlib.Basic.Real.Basic
+import Mathlib.Data.Nat.Pairing
+import Mathlib.Topology.MetricSpace.Basic
+import Mathlib.Topology.Order.Compact
+import Mathlib.Topology.UniformSpace.Cauchy
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
+
+/-!
+# MarkovSchwingerTightnessConvergence.lean (Модуль 21: Предкомпактность мер и предел h_k → 0⁺)
+Снятие входной гипотезы `tendsto_continuum` из Модуля 20:
+доказательство существования сходящейся подпоследовательности решёточных функций Швингера
+`S_{2, φ(k)}(t) → S_{2, ∞}(t)` для всех `t ≥ 0` (аналог теоремы Прохорова / Арцела — Асколи)
+из равномерной ограниченности `0 ≤ S_{2,k}(t) ≤ C_clust` и равностепенной липшицевости
+`|S_{2,k}(t₁) - S_{2,k}(t₂)| ≤ L * |t₁ - t₂|` с помощью диагонального процесса Кантора.
+Статус: `0 sorry`, `0 custom axioms`.
+-/
+
+namespace MarkovSchwingerTightnessConvergence
+
+open scoped Topology
+open Filter
+
+noncomputable section
+
+-- ============================================================================
+-- 1. ВСПОМОГАТЕЛЬНАЯ ДИАГОНАЛЬНАЯ ЛЕММА КАНТОРА НА СЧЁТНОЙ СЕТКЕ
+-- ============================================================================
+
+lemma exists_diagonal_subseq {C : ℝ} (hC : 0 ≤ C) (F : ℕ → ℕ → ℝ)
+    (hbound : ∀ (n k : ℕ), F n k ∈ Set.Icc (0 : ℝ) C) :
+    ∃ φ : ℕ → ℕ, StrictMono φ ∧ ∀ n : ℕ, ∃ y : ℝ, Tendsto (fun k => F n (φ k)) atTop (𝓝 y) := by
+  have step : ∀ (n : ℕ) (ψ : ℕ → ℕ),
+      ∃ ψ' : ℕ → ℕ, StrictMono ψ' ∧
+        (∃ y : ℝ, Tendsto (fun k => F n (ψ (ψ' k))) atTop (𝓝 y)) := by
+    intro n ψ
+    obtain ⟨y, _, φ', hφ'_mono, hφ'_tend⟩ :=
+      isCompact_Icc.tendsto_subseq (fun k => hbound n (ψ k))
+    exact ⟨φ', hφ'_mono, y, hφ'_tend⟩
+  choose next_ψ next_mono next_conv using step
+  let chain : ℕ → (ℕ → ℕ) := Nat.rec id (fun n acc => acc ∘ next_ψ n acc)
+  have chain_mono : ∀ n : ℕ, StrictMono (chain n) := by
+    intro n
+    induction n with
+    | zero => exact strictMono_id
+    | succ n ih => exact ih.comp (next_mono n _)
+  have chain_prefix : ∀ (m d : ℕ) (k : ℕ), ∃ j : ℕ, k ≤ j ∧ chain (m + d) k = chain m j := by
+    intro m d
+    induction d with
+    | zero =>
+      intro k
+      exact ⟨k, le_rfl, rfl⟩
+    | succ d ih =>
+      intro k
+      rcases ih (next_ψ (m + d) (chain (m + d)) k) with ⟨j, hj_ge, hj_eq⟩
+      have hk_le : k ≤ next_ψ (m + d) (chain (m + d)) k :=
+        (next_mono (m + d) (chain (m + d))).id_le k
+      refine ⟨j, le_trans hk_le hj_ge, ?_⟩
+      rw [Nat.add_succ]
+      exact hj_eq
+  let φ : ℕ → ℕ := fun k => chain k k
+  have hφ_mono : StrictMono φ := by
+    intro a b hab
+    obtain ⟨d, rfl⟩ : ∃ d, b = a + (d + 1) := ⟨b - a - 1, by omega⟩
+    rcases chain_prefix a (d + 1) (a + (d + 1)) with ⟨j, hj_ge, hj_eq⟩
+    dsimp [φ]
+    rw [hj_eq]
+    apply chain_mono a
+    omega
+  refine ⟨φ, hφ_mono, fun n => ?_⟩
+  rcases next_conv n (chain n) with ⟨y, hy⟩
+  refine ⟨y, ?_⟩
+  rw [Metric.tendsto_atTop] at hy ⊢
+  intro ε hε
+  rcases hy ε hε with ⟨N, hN⟩
+  refine ⟨max N (n + 1), fun k hk => ?_⟩
+  have hk_ge_n1 : n + 1 ≤ k := le_of_max_le_right hk
+  obtain ⟨d, rfl⟩ : ∃ d, k = (n + 1) + d := ⟨k - (n + 1), by omega⟩
+  rcases chain_prefix (n + 1) d ((n + 1) + d) with ⟨j, hj_ge, hj_eq⟩
+  dsimp [φ]
+  rw [hj_eq]
+  have hj_ge_N : N ≤ j := by
+    have : N ≤ (n + 1) + d := le_of_max_le_left hk
+    linarith
+  exact hN j hj_ge_N
+
+-- ============================================================================
+-- 2. ЯВНАЯ ВСЮДУ ПЛОТНАЯ СЕТКА НА [0, ∞) И ПРЕДКОМПАКТНОСТЬ ШВИНГЕРА
+-- ============================================================================
+
+def denseGrid (n : ℕ) : ℝ :=
+  ((n.unpair.1 : ℝ)) / (((n.unpair.2 + 1 : ℕ) : ℝ))
+
+lemma denseGrid_nonneg (n : ℕ) : 0 ≤ denseGrid n := by
+  unfold denseGrid
+  positivity
+
+lemma denseGrid_dense {t δ : ℝ} (ht : 0 ≤ t) (hδ : 0 < δ) :
+    ∃ n : ℕ, |t - denseGrid n| < δ := by
+  obtain ⟨b, hb⟩ := exists_nat_gt (1 / δ)
+  let B : ℝ := ((b + 1 : ℕ) : ℝ)
+  have hB_pos : 0 < B := by positivity
+  have hB_gt : 1 / δ < B := by
+    have : (b : ℝ) < B := by dsimp [B]; push_cast; linarith
+    linarith
+  let a : ℕ := ⌊t * B⌋₊
+  let n : ℕ := Nat.pair a b
+  refine ⟨n, ?_⟩
+  have hunpair1 : n.unpair.1 = a := Nat.unpair_pair a b ▸ rfl
+  have hunpair2 : n.unpair.2 = b := Nat.unpair_pair a b ▸ rfl
+  have hgrid : denseGrid n = (a : ℝ) / B := by
+    unfold denseGrid B
+    rw [hunpair1, hunpair2]
+  rw [hgrid]
+  have ha_le : (a : ℝ) ≤ t * B := Nat.floor_le (mul_nonneg ht (le_of_lt hB_pos))
+  have ha_gt : t * B - 1 < (a : ℝ) := by
+    have := Nat.lt_floor_add_one (t * B)
+    linarith
+  have hdiff_nn : 0 ≤ t - (a : ℝ) / B := by
+    rw [sub_nonneg, div_le_iff₀ hB_pos]
+    exact ha_le
+  rw [abs_of_nonneg hdiff_nn]
+  have hdiff_lt_inv : t - (a : ℝ) / B < 1 / B := by
+    rw [sub_lt_iff_lt_add, ← add_div, lt_div_iff₀ hB_pos]
+    linarith
+  have hinv_lt_δ : 1 / B < δ := by
+    rw [div_lt_iff₀ hB_pos]
+    have h1 : 1 < B * δ := (div_lt_iff₀ hδ).mp hB_gt
+    linarith
+  linarith
+structure TightLatticeSchwingerFamily (Δ_phys C_clust L_lip : ℝ) where
+  Δ_phys_pos : 0 < Δ_phys
+  C_clust_pos : 0 < C_clust
+  L_lip_pos : 0 < L_lip
+  S2_lat : ℕ → ℝ → ℝ
+  /-- OS2: неотрицательность при `t ≥ 0` -/
+  os2_nonneg : ∀ (k : ℕ) (t : ℝ), 0 ≤ t → 0 ≤ S2_lat k t
+  /-- Равномерная по `k` экспоненциальная граница Котецкого — Прейсса / Хаара -/
+  uniform_cluster_bound : ∀ (k : ℕ) (t : ℝ), 0 ≤ t →
+    S2_lat k t ≤ C_clust * Real.exp (-Δ_phys * t)
+  /-- Равномерная по `k` равностепенная непрерывность (липшицевость по евклидову времени `t`) -/
+  uniform_equicontinuous : ∀ (k : ℕ) (t₁ t₂ : ℝ), 0 ≤ t₁ → 0 ≤ t₂ →
+
+    |S2_lat k t₁ - S2_lat k t₂| ≤ L_lip * |t₁ - t₂|
+
+/-- ИТОГОВАЯ ТЕОРЕМА МОДУЛЯ 21 (ТЕОРЕМА СУЩЕСТВОВАНИЯ КОНТИНУАЛЬНОГО ПРЕДЕЛА):
+    Для ЛЮБОГО равномерно ограниченного и равностепенно липшицева семейства
+    решёточных функций Швингера `fam : TightLatticeSchwingerFamily Δ_phys C_clust L_lip`
+    существуют строго возрастающая подпоследовательность масштабов `φ : ℕ → ℕ` (`h_{φ(k)} → 0⁺`)
+    и континуальная функция Швингера `S2_cont : ℝ → ℝ`, такие что:
+    1. `S_{2, φ(k)}(t) → S2_cont t` поточечно для всех `t ≥ 0` (доказано, не постулировано!);
+    2. Предельная функция наследует OS2 и щель масс:
+       `0 ≤ S2_cont t ≤ C_clust * exp(-Δ_phys * t)`. -/
+theorem schwinger_continuum_limit_exists_proved
+    {Δ_phys C_clust L_lip : ℝ} (fam : TightLatticeSchwingerFamily Δ_phys C_clust L_lip) :
+    ∃ (φ : ℕ → ℕ) (S2_cont : ℝ → ℝ),
+      StrictMono φ ∧
+      (∀ t : ℝ, 0 ≤ t → Tendsto (fun k : ℕ => fam.S2_lat (φ k) t) atTop (𝓝 (S2_cont t))) ∧
+      (∀ t : ℝ, 0 ≤ t → 0 ≤ S2_cont t ∧ S2_cont t ≤ C_clust * Real.exp (-Δ_phys * t)) := by
+  have h_grid_bound : ∀ (n k : ℕ), fam.S2_lat k (denseGrid n) ∈ Set.Icc (0 : ℝ) C_clust := by
+    intro n k
+    refine ⟨fam.os2_nonneg k (denseGrid n) (denseGrid_nonneg n), ?_⟩
+    have h1 := fam.uniform_cluster_bound k (denseGrid n) (denseGrid_nonneg n)
+    have hexp : Real.exp (-Δ_phys * denseGrid n) ≤ 1 := by
+      rw [← Real.exp_zero]
+      apply Real.exp_le_exp.mpr
+      have : 0 ≤ Δ_phys * denseGrid n := mul_nonneg (le_of_lt fam.Δ_phys_pos) (denseGrid_nonneg n)
+      linarith
+    nlinarith [fam.C_clust_pos]
+  obtain ⟨φ, hφ_mono, hφ_grid_conv⟩ :=
+    exists_diagonal_subseq (le_of_lt fam.C_clust_pos) (fun n k => fam.S2_lat k (denseGrid n)) h_grid_bound
+  have h_cauchy : ∀ t : ℝ, 0 ≤ t → CauchySeq (fun k : ℕ => fam.S2_lat (φ k) t) := by
+    intro t ht
+    rw [Metric.cauchySeq_iff]
+    intro ε hε
+    let δ : ℝ := ε / (5 * L_lip)
+    have hδ_pos : 0 < δ := by
+      have : 0 < 5 * L_lip := by linarith [fam.L_lip_pos]
+      exact div_pos hε this
+    obtain ⟨n, hn_close⟩ := denseGrid_dense ht hδ_pos
+    rcases hφ_grid_conv n with ⟨y, hy⟩
+    rw [Metric.tendsto_atTop] at hy
+    rcases hy (ε / 5) (by linarith) with ⟨N, hN⟩
+    refine ⟨N, fun i hi j hj => ?_⟩
+    have h1 : dist (fam.S2_lat (φ i) t) (fam.S2_lat (φ i) (denseGrid n)) < ε / 5 := by
+      rw [Real.dist_eq]
+      have hlip := fam.uniform_equicontinuous (φ i) t (denseGrid n) ht (denseGrid_nonneg n)
+      have hprod : L_lip * |t - denseGrid n| < L_lip * δ :=
+        mul_lt_mul_of_pos_left hn_close fam.L_lip_pos
+      have hval : L_lip * δ = ε / 5 := by
+        dsimp [δ]
+        have hL_ne : L_lip ≠ 0 := fam.L_lip_pos.ne'
+        field_simp [hL_ne]
+      linarith
+    have h2 : dist (fam.S2_lat (φ i) (denseGrid n)) (fam.S2_lat (φ j) (denseGrid n)) < 2 * (ε / 5) := by
+      have hi_y := hN i hi
+      have hj_y := hN j hj
+      calc dist (fam.S2_lat (φ i) (denseGrid n)) (fam.S2_lat (φ j) (denseGrid n))
+          ≤ dist (fam.S2_lat (φ i) (denseGrid n)) y + dist y (fam.S2_lat (φ j) (denseGrid n)) :=
+            dist_triangle _ _ _
+        _ = dist (fam.S2_lat (φ i) (denseGrid n)) y + dist (fam.S2_lat (φ j) (denseGrid n)) y := by
+            rw [dist_comm y]
+        _ < ε / 5 + ε / 5 := add_lt_add hi_y hj_y
+        _ = 2 * (ε / 5) := by ring
+    have h3 : dist (fam.S2_lat (φ j) (denseGrid n)) (fam.S2_lat (φ j) t) < ε / 5 := by
+      rw [dist_comm, Real.dist_eq]
+      have hlip := fam.uniform_equicontinuous (φ j) t (denseGrid n) ht (denseGrid_nonneg n)
+      have hprod : L_lip * |t - denseGrid n| < L_lip * δ :=
+        mul_lt_mul_of_pos_left hn_close fam.L_lip_pos
+      have hval : L_lip * δ = ε / 5 := by
+        dsimp [δ]
+        have hL_ne : L_lip ≠ 0 := fam.L_lip_pos.ne'
+        field_simp [hL_ne]
+      linarith
+    calc dist (fam.S2_lat (φ i) t) (fam.S2_lat (φ j) t)
+        ≤ dist (fam.S2_lat (φ i) t) (fam.S2_lat (φ i) (denseGrid n)) +
+          dist (fam.S2_lat (φ i) (denseGrid n)) (fam.S2_lat (φ j) t) := dist_triangle _ _ _
+      _ ≤ dist (fam.S2_lat (φ i) t) (fam.S2_lat (φ i) (denseGrid n)) +
+          (dist (fam.S2_lat (φ i) (denseGrid n)) (fam.S2_lat (φ j) (denseGrid n)) +
+           dist (fam.S2_lat (φ j) (denseGrid n)) (fam.S2_lat (φ j) t)) := by
+          linarith [dist_triangle (fam.S2_lat (φ i) (denseGrid n))
+            (fam.S2_lat (φ j) (denseGrid n)) (fam.S2_lat (φ j) t)]
+      _ < ε / 5 + (2 * (ε / 5) + ε / 5) := by linarith
+      _ < ε := by linarith
+  choose S2_cont hS2_tend using fun t (ht : 0 ≤ t) =>
+    cauchySeq_tendsto_of_complete (h_cauchy t ht)
+  let S2_lim : ℝ → ℝ := fun t => if ht : 0 ≤ t then S2_cont t ht else 0
+  have h_lim_tend : ∀ t : ℝ, 0 ≤ t →
+      Tendsto (fun k : ℕ => fam.S2_lat (φ k) t) atTop (𝓝 (S2_lim t)) := by
+    intro t ht
+    simp only [S2_lim, ht, ↓reduceDIte]
+    exact hS2_tend t ht
+  refine ⟨φ, S2_lim, hφ_mono, h_lim_tend, fun t ht => ?_⟩
+  have htend := h_lim_tend t ht
+  refine ⟨?_, ?_⟩
+  · exact ge_of_tendsto' htend (fun k => fam.os2_nonneg (φ k) t ht)
+  · exact le_of_tendsto' htend (fun k => fam.uniform_cluster_bound (φ k) t ht)
+
+end
+
+end MarkovSchwingerTightnessConvergence
+
+-- ============================================================================
+-- АУДИТ АКСИОМАТИЧЕСКОЙ ЧИСТОТЫ МОДУЛЯ 21 (#print axioms)
+-- ============================================================================
+#print axioms MarkovSchwingerTightnessConvergence.exists_diagonal_subseq
+#print axioms MarkovSchwingerTightnessConvergence.denseGrid_dense
+#print axioms MarkovSchwingerTightnessConvergence.schwinger_continuum_limit_exists_proved
