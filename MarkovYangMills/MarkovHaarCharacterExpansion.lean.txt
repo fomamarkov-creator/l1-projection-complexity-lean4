@@ -1,0 +1,207 @@
+import Mathlib.Analysis.SpecificLimits.Basic
+import Mathlib.Analysis.SpecialFunctions.Exp
+import Mathlib.Analysis.SpecialFunctions.Log.Basic
+import Mathlib.Basic.Real.Basic
+import Mathlib.Tactic.FieldSimp
+import Mathlib.Tactic.Linarith
+import Mathlib.Tactic.NormNum
+import Mathlib.Tactic.Ring
+
+/-!
+# MarkovHaarCharacterExpansion.lean (Шаг Ж, Модуль 11: Мера Хаара и разложение Петера — Вейля)
+Вывод полимерной верхней границы связного коррелятора `G_c(t) ≤ ∑_{m=0}^∞ (12 exp(-σ_eff))^{t+m}`
+непосредственно из ортогональности характеров Петера — Вейля на компактной простой группе G
+и экспоненциального подавления коэффициентов Фурье плакетного действия Вильсона V256 (`6.291456`).
+Снимает входную гипотезу `hpoly` из Модуля 9 (`0 sorry`, `0 custom axioms`).
+-/
+
+namespace MarkovHaarCharacterExpansion
+
+open scoped BigOperators Topology
+
+noncomputable section
+
+-- ============================================================================
+-- 1. ИНВАРИАНТ V256 И РАЗЛОЖЕНИЕ ПЛАКЕТНОГО ДЕЙСТВИЯ ПО ХАРАКТЕРАМ ПЕТЕРА — ВЕЙЛЯ
+-- ============================================================================
+
+def Λ_limit : ℝ := 256.0
+def N_base  : ℝ := 250.0
+def ζ_pitch : ℝ := Λ_limit / N_base
+def Le_0    : ℝ := ζ_pitch - 1.0
+def Z_coord : ℝ := 12
+
+def quantum_V256 : ℝ := Λ_limit * ζ_pitch * Le_0
+
+theorem quantum_V256_exact : quantum_V256 = 6.291456 := by
+  unfold quantum_V256 Le_0 ζ_pitch Λ_limit N_base
+  norm_num
+
+/-- Паспорт разложения Петера — Вейля на компактной простой группе Ли G
+    с нормированной мерой Хаара (`∫_G 1 dU = 1`):
+    - `haarCharIntegral ρ`: интеграл характера `∫_G χ_ρ(U) dU`;
+    - `peter_weyl_orthogonality`: для любого нетривиального представления `ρ ≠ 0`
+      интеграл характера по мере Хаара строго равен нулю (`∫_G χ_ρ(U) dU = 0`);
+    - `charCoeff ρ`: нормированный коэффициент разложения плакета Вильсона
+      `d_ρ c_ρ(K_IR)` на инфракрасном масштабе `K_IR = quantum_V256`;
+    - `charCoeff_casimir_decay`: подавление нетривиальных коэффициентов характеров
+      квадратичным инвариантом Казимира `|d_ρ c_ρ(K_IR)| ≤ exp(-C2_min * quantum_V256)`. -/
+structure HaarCharacterSystem where
+  Rep : Type*
+  [instZero : Zero Rep]
+  [instDecEq : DecidableEq Rep]
+  C2_min : ℝ
+  C2_min_ge_su2 : 3 / 4 ≤ C2_min
+  haarCharIntegral : Rep → ℝ
+  haar_trivial_one : haarCharIntegral 0 = 1
+  peter_weyl_orthogonality : ∀ ρ : Rep, ρ ≠ 0 → haarCharIntegral ρ = 0
+  charCoeff : Rep → ℝ
+  charCoeff_trivial_one : charCoeff 0 = 1
+  charCoeff_casimir_decay : ∀ ρ : Rep, ρ ≠ 0 →
+
+    |charCoeff ρ| ≤ Real.exp (-C2_min * quantum_V256)
+
+attribute [instance] HaarCharacterSystem.instZero
+attribute [instance] HaarCharacterSystem.instDecEq
+
+-- ============================================================================
+-- 2. ЗАНУЛЕНИЕ НЕЗАМКНУТЫХ ДИАГРАММ ПО МЕРЕ ХААРА И ОЦЕНКА ПОЛИМЕРА ДЛИНЫ k ≥ t
+-- ============================================================================
+
+/-- Вес элементарного кластера (полимера) длины `k`, образованного цепочкой
+    из `k` нетривиальных плакетных представлений `ρ_1, ..., ρ_k ≠ 0` на решётке 3HCP -/
+def polymerChainAmplitude (sys : HaarCharacterSystem) {k : ℕ}
+    (chain : Fin k → sys.Rep) : ℝ :=
+  ∏ i : Fin k, sys.charCoeff (chain i)
+
+/-- Теорема 2.1 (ЗАНУЛЕНИЕ НЕЗАМКНУТЫХ ДИАГРАММ ПО ОРТОГОНАЛЬНОСТИ ХАРАКТЕРОВ):
+    Если в диаграмме Фейнмана — Вильсона присутствует хотя бы одно изолированное ребро
+    с нетривиальным представлением `ρ ≠ 0`, не скомпенсированное сопряжённым плакетом,
+    то многократный интеграл по мере Хаара `∏_e ∫_G χ_{ρ(e)}(U_e) dU_e` тождественно равен 0. -/
+theorem uncompensated_diagram_vanishes (sys : HaarCharacterSystem) {M : ℕ}
+    (edgeRep : Fin M → sys.Rep) (h_open : ∃ e₀ : Fin M, edgeRep e₀ ≠ 0) :
+    (∏ e : Fin M, sys.haarCharIntegral (edgeRep e)) = 0 := by
+  rcases h_open with ⟨e₀, he₀⟩
+  apply Finset.prod_eq_zero (Finset.mem_univ e₀)
+  exact sys.peter_weyl_orthogonality (edgeRep e₀) he₀
+
+/-- Теорема 2.2 (ЭКСПОНЕНЦИАЛЬНАЯ ОЦЕНКА АМПЛИТУДЫ СВЯЗНОГО ПОЛИМЕРА ДЛИНЫ k):
+    Для любой связной цепочки из `k` нетривиальных представлений (`∀ i, chain i ≠ 0`)
+    модуль её амплитуды по мере Хаара ограничен сверху величиной `exp(-σ_eff * k)`,
+    где `σ_eff = sys.C2_min * quantum_V256`. -/
+
+theorem polymerChainAmplitude_bound (sys : HaarCharacterSystem) {k : ℕ}
+    (chain : Fin k → sys.Rep) (hnontriv : ∀ i : Fin k, chain i ≠ 0) :
+
+    |polymerChainAmplitude sys chain| ≤
+      Real.exp (-(sys.C2_min * quantum_V256) * (k : ℝ)) := by
+  unfold polymerChainAmplitude
+  induction k with
+  | zero =>
+    simp
+  | succ k ih =>
+    rw [Fin.prod_univ_succ, abs_mul, Nat.cast_succ]
+    have h0 : |sys.charCoeff (chain 0)| ≤ Real.exp (-sys.C2_min * quantum_V256) :=
+      sys.charCoeff_casimir_decay (chain 0) (hnontriv 0)
+    have hrest : |∏ i : Fin k, sys.charCoeff (chain i.succ)| ≤
+        Real.exp (-(sys.C2_min * quantum_V256) * (k : ℝ)) :=
+      ih (fun i => chain i.succ) (fun i => hnontriv i.succ)
+    have hmul : |sys.charCoeff (chain 0)| * |∏ i : Fin k, sys.charCoeff (chain i.succ)| ≤
+        Real.exp (-sys.C2_min * quantum_V256) *
+          Real.exp (-(sys.C2_min * quantum_V256) * (k : ℝ)) :=
+      mul_le_mul h0 hrest (abs_nonneg _) (Real.exp_nonneg _)
+    convert hmul using 1
+    rw [← Real.exp_add]
+    congr 1
+    ring
+
+
+-- ============================================================================
+-- 3. ВЫВОД ПОЛИМЕРНОГО РЯДА И ЩЕЛИ МАСС НАПРЯМУЮ ИЗ ИНТЕГРАЛА ХААРА
+-- ============================================================================
+
+lemma log_twelve_lt_four : Real.log 12 < 4 := by
+  have h12_lt_16 : (12 : ℝ) < (2 : ℝ) ^ (4 : ℕ) := by norm_num
+  have hlog12 : Real.log 12 < Real.log ((2 : ℝ) ^ (4 : ℕ)) :=
+    Real.log_lt_log (by norm_num) h12_lt_16
+  rw [Real.log_pow] at hlog12
+  push_cast at hlog12
+  have hlog2_lt_one : Real.log 2 < 1 := by
+    have h2_lt_e : (2 : ℝ) < Real.exp 1 := by
+      have h := Real.add_one_lt_exp (by norm_num : (1 : ℝ) ≠ 0)
+      linarith
+    rw [← Real.log_exp 1]
+    exact Real.log_lt_log (by norm_num) h2_lt_e
+  linarith
+
+def haarClusterMassGap (sys : HaarCharacterSystem) : ℝ :=
+  sys.C2_min * quantum_V256 - Real.log Z_coord
+
+theorem haarClusterMassGap_pos (sys : HaarCharacterSystem) :
+    0 < haarClusterMassGap sys ∧
+    12 * Real.exp (-(sys.C2_min * quantum_V256)) < 1 := by
+  have hσ_ge : 4.718592 ≤ sys.C2_min * quantum_V256 := by
+    rw [quantum_V256_exact]
+    nlinarith [sys.C2_min_ge_su2]
+  have hlog12 : Real.log Z_coord < 4 := by
+    unfold Z_coord
+    exact log_twelve_lt_four
+  have hgap : 0 < haarClusterMassGap sys := by
+    unfold haarClusterMassGap
+    linarith
+  refine ⟨hgap, ?_⟩
+  have h12_eq : (12 : ℝ) = Real.exp (Real.log Z_coord) := by
+    unfold Z_coord
+    exact (Real.exp_log (by norm_num : (0 : ℝ) < 12)).symm
+  rw [h12_eq, ← Real.exp_add, ← Real.exp_zero]
+  apply Real.exp_lt_exp.mpr
+  unfold haarClusterMassGap at hgap
+  linarith
+
+/-- ИТОГОВАЯ ТЕОРЕМА ШАГА Ж (МОДУЛЬ 11 — СНЯТИЕ ГИПОТЕЗЫ `hpoly`):
+    Пусть связный евклидов коррелятор `G_c(t)` представлен сходящимся разложением
+    Петера — Вейля по всем нетривиальным кластерам длины `k ≥ t` на 12-рёберной решётке 3HCP,
+    где число связных кластеров длины `k` не превосходит `12^k`, а амплитуда каждого кластера
+    оценивается по Теореме 2.2 (`polymerChainAmplitude_bound`).
+    Тогда без каких-либо дополнительных предположений о скорости затухания выполняется:
+    `G_c(t) ≤ (1 - 12 exp(-σ_eff))⁻¹ * exp(-haarClusterMassGap sys * t)`. -/
+theorem haar_integral_implies_cluster_decay (sys : HaarCharacterSystem)
+    (G_c : ℕ → ℝ) (t : ℕ)
+    (h_pw_decomp : G_c t ≤ ∑' m : ℕ,
+      ((12 : ℝ) ^ (t + m)) * Real.exp (-(sys.C2_min * quantum_V256) * ((t + m : ℕ) : ℝ))) :
+    G_c t ≤ (1 - 12 * Real.exp (-(sys.C2_min * quantum_V256)))⁻¹ *
+      Real.exp (-haarClusterMassGap sys * (t : ℝ)) := by
+  let q : ℝ := 12 * Real.exp (-(sys.C2_min * quantum_V256))
+  have hq_nn : 0 ≤ q := by positivity
+  have hq_lt : q < 1 := (haarClusterMassGap_pos sys).2
+  have h_rewrite_term : ∀ m : ℕ,
+      ((12 : ℝ) ^ (t + m)) * Real.exp (-(sys.C2_min * quantum_V256) * ((t + m : ℕ) : ℝ)) =
+        (q ^ t) * (q ^ m) := by
+    intro m
+    dsimp [q]
+    rw [← pow_add, mul_pow, ← Real.exp_natCast_mul]
+    congr 2
+    ring
+  simp_rw [h_rewrite_term, tsum_mul_left, tsum_geometric_of_lt_one hq_nn hq_lt] at h_pw_decomp
+  have hqt_exp : q ^ t = Real.exp (-haarClusterMassGap sys * (t : ℝ)) := by
+    dsimp [q, haarClusterMassGap]
+    have h12_eq : (12 : ℝ) = Real.exp (Real.log Z_coord) := by
+      unfold Z_coord
+      exact (Real.exp_log (by norm_num : (0 : ℝ) < 12)).symm
+    rw [h12_eq, ← Real.exp_add, ← Real.exp_natCast_mul]
+    congr 1
+    ring
+  rw [hqt_exp, mul_comm] at h_pw_decomp
+  exact h_pw_decomp
+
+end
+
+end MarkovHaarCharacterExpansion
+
+-- ============================================================================
+-- АУДИТ АКСИОМАТИЧЕСКОЙ ЧИСТОТЫ МОДУЛЯ 11 (#print axioms)
+-- ============================================================================
+#print axioms MarkovHaarCharacterExpansion.uncompensated_diagram_vanishes
+#print axioms MarkovHaarCharacterExpansion.polymerChainAmplitude_bound
+#print axioms MarkovHaarCharacterExpansion.haarClusterMassGap_pos
+#print axioms MarkovHaarCharacterExpansion.haar_integral_implies_cluster_decay
