@@ -1,21 +1,21 @@
-# Machine-Verified 3HCP-Lattice Yang–Mills Existence, Spectral Mass Gap, Nonperturbative Crossover RG, Diagonal Schwinger Tightness, and Osterwalder–Schrader Reconstruction in Lean 4
+# Machine-Verified 3HCP-Lattice Yang–Mills Existence, Spectral Mass Gap, V256 Inversion Duality, Diagonal Schwinger Tightness, and Osterwalder–Schrader Reconstruction in Lean 4
 
 * **Author:** E. S. Markov (Efim S. Markov)
 * **ORCID:** [0009-0005-2235-5464](https://orcid.org)
 * **Location:** Astrakhan, Russia
 * **Date:** December 2, 2026
 * **Toolchain:** Lean `v4.37.0-rc1` / `Mathlib`
-* **Verification Status:** `0 sorry`, `0 custom axioms` (all 23 modules verified strictly against `[propext, Classical.choice, Quot.sound]`)
+* **Verification Status:** `0 sorry`, `0 custom axioms` (all 24 modules verified strictly against `[propext, Classical.choice, Quot.sound]`)
 
 ---
 
 ## Overview
 
-This directory contains a complete **23-module formalization** in **Lean 4** establishing a machine-verified mathematical architecture connecting the discrete 12-neighbor hexagonal close-packed spatial matrix (**3HCP**, invariant register $\Lambda_{\text{limit}} = 256$, pitch $\zeta = 1.024$, leeway $Le_0 = 0.024$, minimal lattice resistance quantum $\Delta_{V256} = 6.291456$) to non-Abelian lattice gauge theory, Wilson transfer-operator spectral mapping, Osterwalder–Schrader Euclidean cluster decomposition and reflection positivity (`OS0`–`OS4`), one-loop Politzer–Gross–Wilczek asymptotic freedom, multiscale Balaban renormalization group with explicit nonperturbative remainder bounds and UV–IR crossover capture, Peter–Weyl Haar character expansion, Cantor diagonal tightness extraction of continuum Schwinger functions ($h_{\varphi(k)} \to 0^+$), and constructive derivation of a priori Lipschitz and remainder-dominance bounds.
+This directory contains a complete **24-module formalization** in **Lean 4** establishing a machine-verified mathematical architecture connecting the discrete 12-neighbor hexagonal close-packed spatial matrix (**3HCP**, invariant register $\Lambda_{\text{limit}} = 256$, pitch $\zeta = 1.024$, leeway $Le_0 = 0.024$, minimal lattice resistance quantum $\Delta_{V256} = 6.291456$) to non-Abelian lattice gauge theory, Wilson transfer-operator spectral mapping, Osterwalder–Schrader Euclidean cluster decomposition and reflection positivity (`OS0`–`OS4`), one-loop Politzer–Gross–Wilczek asymptotic freedom, multiscale Balaban renormalization group with explicit nonperturbative remainder bounds, V256 boundary-cycle inversion duality ($\mathcal{I}_{V256}(K) = \Delta_{V256}^2 / K$ at $256 \equiv 0$), Peter–Weyl Haar character expansion, Cantor diagonal tightness extraction of continuum Schwinger functions ($h_{\varphi(k)} \to 0^+$), and constructive derivation of a priori Lipschitz and remainder-dominance bounds.
 
 ---
 
-## Complete 23-Module Architecture
+## Complete 24-Module Architecture
 
 | # | Module File | Verified Mathematical Content |
 | :--- | :--- | :--- |
@@ -42,6 +42,7 @@ This directory contains a complete **23-module formalization** in **Lean 4** est
 | 21 | `MarkovSchwingerTightnessConvergence.lean` | Constructive Prokhorov/Arzelà–Ascoli tightness theorem via Cantor diagonal extraction over `Nat.unpair` rationals proving existence of a convergent subsequence $S_{2,\varphi(k)}(t) \to S_{2,\infty}(t)$ for all $t \ge 0$ (`schwinger_continuum_limit_exists_proved`). |
 | 22 | `MarkovGrandUnificationYM.lean` | Grand unification theorem (`grand_unification_3hcp_yang_mills_mass_gap`) synthesizing the V256 mass gap, `OS2`/`OS4` continuum Schwinger bounds, eigenstate energy floor $\Delta_{\text{phys}} \le E$, and $\mathcal{O}(h^2) \to 0$ anisotropy vanishing. |
 | 23 | `MarkovAprioriWilsonEstimates.lean` | Constructive derivation of uniform Schwinger Lipschitz equicontinuity from bounded first energy moments (`uniform_schwinger_lipschitz_from_energy_moment`) and explicit verification of the remainder dominance threshold (`dominance_condition_explicitly_verified`). |
+| 24 | `MarkovV256InversionDuality.lean` | Formalization of the V256 boundary-cycle inversion phase (`256 ≡ 0`): electric–magnetic duality map $\mathcal{I}_{V256}(K) = \Delta_{V256}^2 / K$, involution $\mathcal{I}_{V256}^2 = \text{id}$, unique self-dual fixed point $K_* = 6.291456$, and full-scale crossover coverage $6.291456 \le \max(K, \mathcal{I}_{V256}(K))$ (`v256_duality_preserves_mass_gap_all_scales`). |
 
 ---
 
