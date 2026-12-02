@@ -1,37 +1,43 @@
-# Formal Verification of 3HCP-Lattice Yang–Mills Spectral Mass Gap, Osterwalder–Schrader Reconstruction, and Asymptotic Freedom in Lean 4
+# Machine-Verified 3HCP-Lattice Yang–Mills Spectral Mass Gap, Multiscale Balaban RG, Haar Cluster Expansion, and Clay Interface in Lean 4
 
-* **Author:** E. S. Markov (Evgeny S. Markov)
+* **Author:** E. S. Markov (Efim S. Markov)
 * **ORCID:** [0009-0005-2235-5464](https://orcid.org)
 * **Location:** Astrakhan, Russia
 * **Date:** December 2, 2026
 * **Toolchain:** Lean `v4.37.0-rc1` / `Mathlib`
-* **Verification Status:** `0 sorry`, `0 custom axioms` (verified strictly against `[propext, Classical.choice, Quot.sound]`)
+* **Verification Status:** `0 sorry`, `0 custom axioms` (all 13 modules verified strictly against `[propext, Classical.choice, Quot.sound]`)
 
 ---
 
 ## Overview
 
-This directory contains a 7-module formalization in **Lean 4** establishing a rigorous, machine-verified mathematical bridge from the discrete 12-neighbor hexagonal close-packed spatial matrix (**3HCP**, invariant register $\Lambda_{\text{limit}} = 256$, pitch $\zeta = 1.024$, leeway $Le_0 = 0.024$, minimal lattice resistance quantum $\Delta_{V256} = 6.291456$) to non-Abelian lattice gauge theory, Osterwalder–Schrader cluster decomposition, one-loop renormalization group asymptotic freedom, and the infinite-volume thermodynamic limit.
+This directory contains a complete **13-module formalization** in **Lean 4** establishing a machine-verified mathematical architecture connecting the discrete 12-neighbor hexagonal close-packed spatial matrix (**3HCP**, invariant register $\Lambda_{\text{limit}} = 256$, pitch $\zeta = 1.024$, leeway $Le_0 = 0.024$, minimal lattice resistance quantum $\Delta_{V256} = 6.291456$) to non-Abelian lattice gauge theory, Osterwalder–Schrader Euclidean cluster decomposition, one-loop Politzer–Gross–Wilczek asymptotic freedom, multiscale Balaban block-spin renormalization group with large-field stability, Peter–Weyl Haar character expansion, Poincaré symmetry restoration ($h \to 0^+$), and the canonical Clay Mathematics Institute mass gap interface.
 
 ---
 
-## Module Architecture (7 Verified Files)
+## Complete 13-Module Architecture
 
-| # | File | Core Formalized Results |
+| # | Module File | Verified Mathematical Content |
 | :--- | :--- | :--- |
-| 1 | `MarkovYangMillsSpectral.lean` | Foundational invariants of the V256 matrix ($\zeta = 1.024$, $Le_0 = 0.024$, $\Delta_{V256} = 6.291456$), modular locking $256 \equiv 0$, isotropic second moments of the 12-point 3HCP operator (even & odd layers), and spectral gap formulation. |
-| 2 | `MarkovSU2LatticeMassGap.lean` | Constructive derivation of the $SU(2)$ Kogut–Susskind Hamiltonian gap $\Delta_{\text{gap}} = \frac{3}{8}\frac{g^2 \cdot 6.291456}{h} > 0$ on the 12-edge 3HCP cell without input assumptions (`su2_lattice_mass_gap_proved`). |
+| 1 | `MarkovYangMillsSpectral.lean` | Core V256 invariants ($\zeta = 1.024$, $Le_0 = 0.024$, $\Delta_{V256} = 6.291456$), modular cycle locking $256 \equiv 0$, isotropic second moments of the 12-point 3HCP operator (even & odd layers), and spectral gap setup. |
+| 2 | `MarkovSU2LatticeMassGap.lean` | Constructive proof of the $SU(2)$ Kogut–Susskind Hamiltonian gap $\Delta_{\text{gap}} = \frac{3}{8}\frac{g^2 \cdot 6.291456}{h} > 0$ on the 12-edge 3HCP cell without circular hypotheses (`su2_lattice_mass_gap_proved`). |
 | 3 | `MarkovOsterwalderSchraderGap.lean` | Euclidean semigroup $T(t) = e^{-tH}$ contraction, direct cluster decomposition bound $0 \le G_c(t) \le \|\phi\|^2 e^{-\Delta t}$ (`os_cluster_exponential_decay`), and inverse spectral gap reconstruction (`os_spectral_gap_reconstruction`). |
-| 4 | `MarkovContinuumYangMillsBridge.lean` | Renormalized scaling limit $h \to 0^+$, Lorentz-invariant Minkowski mass hyperboloid $p^2 \ge \Lambda_{\text{QCD}}^2 > 0$, and canonical Wightman spectral gap theorem (`four_dim_wightman_yang_mills_mass_gap`). |
-| 5 | `MarkovSimpleGaugeGroupMassGap.lean` | Generalization to an arbitrary compact simple gauge group $G$ (`SimpleCompactGaugeSpec`), including explicit instances for $SU(N)$ ($N \ge 2$, $C_2 = \frac{N^2-1}{2N}$), $SU(3)$ ($C_2 = \frac{4}{3}$), and $E_8$ ($C_2 = 30$). |
-| 6 | `MarkovAsymptoticFreedomRG.lean` | Exact differentiation (`HasDerivAt`) of the one-loop Politzer–Gross–Wilczek renormalization group equation $h \frac{d(g^2)}{dh} = 2\beta_0 (g^2)^2$, proof of asymptotic freedom $\lim_{h \to 0^+} g^2(h) = 0$, and V256 dimensional transmutation $\Lambda_{\text{QCD}} = h_0^{-1}\exp(-6.291456 / (2\beta_0))$. |
+| 4 | `MarkovContinuumYangMillsBridge.lean` | Renormalized scaling limit $h \to 0^+$, Lorentz-invariant Minkowski mass hyperboloid $p^2 \ge \Lambda_{\text{QCD}}^2 > 0$, and canonical Wightman mass gap theorem (`four_dim_wightman_yang_mills_mass_gap`). |
+| 5 | `MarkovSimpleGaugeGroupMassGap.lean` | Generalization to an arbitrary compact simple gauge group $G$ (`SimpleCompactGaugeSpec`), with explicit instances for $SU(N)$ ($N \ge 2$, $C_2 = \frac{N^2-1}{2N}$), $SU(3)$ ($C_2 = \frac{4}{3}$), and $E_8$ ($C_2 = 30$). |
+| 6 | `MarkovAsymptoticFreedomRG.lean` | Exact differentiation (`HasDerivAt`) of the one-loop Politzer–Gross–Wilczek RG equation $h \frac{d(g^2)}{dh} = 2\beta_0 (g^2)^2$, proof of asymptotic freedom $\lim_{h \to 0^+} g^2(h) = 0$, and V256 dimensional transmutation. |
 | 7 | `MarkovInfiniteVolumeMassGap.lean` | Thermodynamic infinite-volume limit ($V \to \infty$) over arbitrary infinite edge sets $E$ using finitely supported configurations (`E →₀ G.Rep`) and separable Hilbert space $\ell^2(\text{Config})$ (`infinite_volume_uniform_mass_gap`). |
+| 8 | `MarkovBalabanMultiscaleRG.lean` | Multiscale Balaban block-spin RG iteration ($h \mapsto 2h$) proving uniform return from ultraviolet weak coupling ($h_n = 2^{-n}h_{\text{IR}} \to 0^+$) to infrared confinement $K_{\text{IR}} = 6.291456$ (`balaban_multiscale_ir_confinement_uniform`). |
+| 9 | `MarkovClusterExpansionProof.lean` | Kotecký–Preiss polymer series convergence on the 12-neighbor 3HCP lattice proving entropy suppression $\Delta_{\text{KP}} = C_{2,\min} \cdot 6.291456 - \ln 12 > 0$ and exponential correlator tail decay. |
+| 10 | `MarkovPoincareWightmanClosure.lean` | Proof that 3HCP lattice Lorentz-invariance defects vanish as $\mathcal{O}(h^2) \to 0$ when $h \to 0^+$, protecting the mass shell $E^2 - |\vec{p}|^2 \ge \Delta^2/2 > 0$ and restoring continuous Poincaré symmetry $ISO^+(1,3)$. |
+| 11 | `MarkovHaarCharacterExpansion.lean` | Peter–Weyl character orthogonality $\int_G \chi_\rho(U)\,dU = 0$ ($\rho \ne 0$), vanishing of uncompensated Wilson diagrams, and direct derivation of exponential cluster decay from the Haar measure (`haar_integral_implies_cluster_decay`). |
+| 12 | `MarkovLargeFieldStability.lean` | Balaban small/large field decomposition ($F_p^2 \ge K^{-1/2} \implies S_{\text{plaq}} \ge \sqrt{K}$), super-exponential vortex suppression $\exp(-\sqrt{K}) \le \exp(-\sqrt{6.291456})$, and inductive RG trajectory stability under nonlinear fluctuation remainders. |
+| 13 | `YMClayInterfaceAdapter.lean` | Canonical compatibility adapter mapping `Verified3HCPConstruction G` into the official Clay Mathematics Institute / `yang-mills-group/ym` signatures `QuantumYangMillsTheory G` and `HasMassGap T` (`clay_yang_mills_mass_gap_proved`). |
 
 ---
 
 ## Build & Verification
 
-Add the following library entries to your root `lakefile.toml`:
+Add the following library definition to your root `lakefile.toml`:
 
 ```toml
 [[lean_lib]]
@@ -39,10 +45,10 @@ name = "MarkovYangMills"
 srcDir = "MarkovYangMills"
 ```
 
-Run the build and axiom audit from the repository root:
+Run a full build and axiom audit from the repository root:
 
 ```bash
 lake build MarkovYangMills
 ```
 
-Every module includes explicit `#print axioms` checks at the end of the file confirming zero `sorryAx` and zero user-defined axioms.
+Every module concludes with `#print axioms` checks confirming that all theorems depend strictly on Lean's three standard axioms (`propext`, `Classical.choice`, `Quot.sound`).
