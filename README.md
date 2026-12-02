@@ -1,5 +1,6 @@
 [![Lean CI](../../actions/workflows/lean_action_ci.yml/badge.svg)](../../actions/workflows/lean_action_ci.yml)
-[![DOI](https://doi.org/10.5281/zenodo.24527692)
+
+![DOI](https://doi.org/10.5281/zenodo.24527692)
 
 **Lean Version:** `v4.37.0-rc1` | **Mathlib:** `v4.37.0-rc1` | **License:** AGPL-3.0
 
